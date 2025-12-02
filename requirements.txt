@@ -1,9 +1,10 @@
 jupyter
 keras
-tensorflow-gpu
+tensorflow==2.10
 pandas
 numpy
 matplotlib
 scipy
 tqdm
 requests
+# np_utils

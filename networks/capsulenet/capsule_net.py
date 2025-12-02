@@ -7,10 +7,9 @@ from keras.layers import (
     Reshape,
     Dropout
 )
-from keras.layers.merge import add
+from tensorflow.keras.layers import add, BatchNormalization
 from keras.regularizers import l2
 from keras.models import Model
-from keras.layers.normalization import BatchNormalization
 import keras.backend as K
 from keras import optimizers
 import numpy as np
