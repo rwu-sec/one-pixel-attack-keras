@@ -3,12 +3,18 @@ import matplotlib
 from matplotlib import pyplot as plt
 import keras
 from keras.models import Sequential
-from keras.optimizers import Adam, SGD
+from tensorflow.keras.optimizers import Adam, SGD
 from keras.callbacks import ModelCheckpoint, LearningRateScheduler, TensorBoard
-from keras.constraints import maxnorm
+try:
+    from keras.constraints import max_norm as maxnorm
+except ImportError:
+    from keras.constraints import maxnorm
 from keras.models import load_model
 from keras.layers import GlobalAveragePooling2D, Lambda, Conv2D, MaxPooling2D, Dropout, Dense, Flatten, Activation
-from keras.preprocessing.image import ImageDataGenerator
+try:
+    from tensorflow.keras.preprocessing.image import ImageDataGenerator
+except ImportError:
+    from keras.preprocessing.image import ImageDataGenerator
 from keras.datasets import cifar10
 
 from networks.train_plot import PlotLearning
@@ -28,9 +34,13 @@ class PureCnn:
 
         if load_weights:
             try:
-                self._model = load_model(self.model_filename)
+                try:
+                    self._model = load_model(self.model_filename, compile=False)
+                except Exception:
+                    self._model = self.pure_cnn_network(self.input_shape)
+                    self._model.load_weights(self.model_filename)
                 print('Successfully loaded', self.name)
-            except (ImportError, ValueError, OSError):
+            except (ImportError, ValueError, OSError, TypeError):
                 print('Failed to load', self.name)
     
     def count_params(self):
@@ -103,10 +113,10 @@ class PureCnn:
         datagen.fit(x_train)
 
         model.compile(loss='categorical_crossentropy', # Better loss function for neural networks
-                    optimizer=Adam(lr=self.learn_rate), # Adam optimizer with 1.0e-4 learning rate
+                    optimizer=Adam(learning_rate=self.learn_rate), # Adam optimizer with 1.0e-4 learning rate
                     metrics = ['accuracy']) # Metrics to be evaluated by the model
 
-        model.fit_generator(datagen.flow(x_train, y_train, batch_size = self.batch_size),
+        model.fit(datagen.flow(x_train, y_train, batch_size = self.batch_size),
                             epochs = self.epochs,
                             validation_data= (x_test, y_test),
                             callbacks=cbks,
@@ -129,7 +139,7 @@ class PureCnn:
 
     def predict(self, img):
         processed = self.color_process(img)
-        return self._model.predict(processed, batch_size=self.batch_size)
+        return self._model.predict(processed, batch_size=self.batch_size, verbose=0)
     
     def predict_one(self, img):
         return self.predict(img)[0]

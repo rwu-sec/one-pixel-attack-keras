@@ -17,7 +17,10 @@ Author: Xifeng Guo, E-mail: `guoxifeng1990@163.com`, Github: `https://github.com
 """
 
 from keras import layers, models, optimizers
-from keras import backend as K
+try:
+    from tensorflow.keras import backend as K
+except ImportError:
+    from keras import backend as K
 from keras.utils import to_categorical
 import numpy as np
 
@@ -51,7 +54,7 @@ def CapsNet(input_shape, n_class, n_route):
     masked = Mask()([digitcaps, y])  # The true label is used to mask the output of capsule layer.
     x_recon = layers.Dense(512, activation='relu')(masked)
     x_recon = layers.Dense(1024, activation='relu')(x_recon)
-    x_recon = layers.Dense(np.prod(input_shape), activation='sigmoid')(x_recon)
+    x_recon = layers.Dense(int(np.prod(input_shape)), activation='sigmoid')(x_recon)
     x_recon = layers.Reshape(target_shape=input_shape, name='out_recon')(x_recon)
 
     # two-input-two-output keras Model
@@ -91,7 +94,7 @@ def train(model, data, args):
     lr_decay = callbacks.LearningRateScheduler(schedule=lambda epoch: args.lr * (0.9 ** epoch))
 
     # compile the model
-    model.compile(optimizer=optimizers.Adam(lr=args.lr),
+    model.compile(optimizer=optimizers.Adam(learning_rate=args.lr),
                   loss=[margin_loss, 'mse'],
                   loss_weights=[1., args.lam_recon],
                   metrics={'out_caps': 'accuracy'})
@@ -108,11 +111,11 @@ def train(model, data, args):
                                            height_shift_range=shift_fraction)  # shift up to 2 pixel for MNIST
         generator = train_datagen.flow(x, y, batch_size=batch_size)
         while 1:
-            x_batch, y_batch = generator.next()
+            x_batch, y_batch = next(generator)
             yield ([x_batch, y_batch], [y_batch, x_batch])
 
     # Training with data augmentation. If shift_fraction=0., also no augmentation.
-    model.fit_generator(generator=train_generator(x_train, y_train, args.batch_size, args.shift_fraction),
+    model.fit(train_generator(x_train, y_train, args.batch_size, args.shift_fraction),
                         steps_per_epoch=int(y_train.shape[0] / args.batch_size),
                         epochs=args.epochs,
                         validation_data=[[x_test, y_test], [y_test, x_test]],
@@ -163,9 +166,12 @@ def load_mnist():
 if __name__ == "__main__":
     import numpy as np
     import os
-    from keras.preprocessing.image import ImageDataGenerator
+    try:
+        from tensorflow.keras.preprocessing.image import ImageDataGenerator
+    except ImportError:
+        from keras.preprocessing.image import ImageDataGenerator
     from keras import callbacks
-    from keras.utils.vis_utils import plot_model
+    from keras.utils import plot_model
 
     # setting the hyper parameters
     import argparse

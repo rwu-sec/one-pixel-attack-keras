@@ -1,7 +1,10 @@
 import keras
 import numpy as np
 from keras.datasets import cifar10
-from keras.preprocessing.image import ImageDataGenerator
+try:
+    from tensorflow.keras.preprocessing.image import ImageDataGenerator
+except ImportError:
+    from keras.preprocessing.image import ImageDataGenerator
 from keras.models import Sequential, load_model
 from keras.layers import Dense, Dropout, Activation, Flatten
 from keras.layers import Conv2D, MaxPooling2D, GlobalAveragePooling2D, AveragePooling2D
@@ -28,9 +31,13 @@ class NetworkInNetwork:
 
         if load_weights:
             try:
-                self._model = load_model(self.model_filename)
+                try:
+                    self._model = load_model(self.model_filename, compile=False)
+                except Exception:
+                    self._model = self.build_model()
+                    self._model.load_weights(self.model_filename)
                 print('Successfully loaded', self.name)
-            except (ImportError, ValueError, OSError):
+            except (ImportError, ValueError, OSError, TypeError):
                 print('Failed to load', self.name)
     
     def count_params(self):
@@ -97,7 +104,7 @@ class NetworkInNetwork:
         model.add(GlobalAveragePooling2D())
         model.add(Activation('softmax'))
         
-        sgd = optimizers.SGD(lr=.1, momentum=0.9, nesterov=True)
+        sgd = optimizers.SGD(learning_rate=.1, momentum=0.9, nesterov=True)
         model.compile(loss='categorical_crossentropy', optimizer=sgd, metrics=['accuracy'])
         return model
 
@@ -130,7 +137,7 @@ class NetworkInNetwork:
         datagen.fit(x_train)
 
         # start training
-        model.fit_generator(datagen.flow(x_train, y_train,batch_size=self.batch_size),steps_per_epoch=self.iterations,epochs=self.epochs,callbacks=cbks,validation_data=(x_test, y_test))
+        model.fit(datagen.flow(x_train, y_train,batch_size=self.batch_size),steps_per_epoch=self.iterations,epochs=self.epochs,callbacks=cbks,validation_data=(x_test, y_test))
         
         model.save(self.model_filename)
 
@@ -149,7 +156,7 @@ class NetworkInNetwork:
 
     def predict(self, img):
         processed = self.color_process(img)
-        return self._model.predict(processed, batch_size=self.batch_size)
+        return self._model.predict(processed, batch_size=self.batch_size, verbose=0)
     
     def predict_one(self, img):
         return self.predict(img)[0]

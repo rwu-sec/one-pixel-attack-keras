@@ -5,7 +5,10 @@ from keras.datasets import cifar10
 from keras.models import Sequential, load_model
 from keras.layers import Conv2D, Dense, Flatten, MaxPooling2D
 from keras.callbacks import LearningRateScheduler, TensorBoard, ModelCheckpoint
-from keras.preprocessing.image import ImageDataGenerator
+try:
+    from tensorflow.keras.preprocessing.image import ImageDataGenerator
+except ImportError:
+    from keras.preprocessing.image import ImageDataGenerator
 from keras.regularizers import l2
 
 from networks.train_plot import PlotLearning
@@ -25,9 +28,13 @@ class LeNet:
 
         if load_weights:
             try:
-                self._model = load_model(self.model_filename)
+                try:
+                    self._model = load_model(self.model_filename, compile=False)
+                except Exception:
+                    self._model = self.build_model()
+                    self._model.load_weights(self.model_filename)
                 print('Successfully loaded', self.name)
-            except (ImportError, ValueError, OSError):
+            except (ImportError, ValueError, OSError, TypeError):
                 print('Failed to load', self.name)
     
     def count_params(self):
@@ -53,7 +60,7 @@ class LeNet:
         model.add(Dense(120, activation = 'relu', kernel_initializer='he_normal', kernel_regularizer=l2(self.weight_decay) ))
         model.add(Dense(84, activation = 'relu', kernel_initializer='he_normal', kernel_regularizer=l2(self.weight_decay) ))
         model.add(Dense(10, activation = 'softmax', kernel_initializer='he_normal', kernel_regularizer=l2(self.weight_decay) ))
-        sgd = optimizers.SGD(lr=.1, momentum=0.9, nesterov=True)
+        sgd = optimizers.SGD(learning_rate=.1, momentum=0.9, nesterov=True)
         model.compile(loss='categorical_crossentropy', optimizer=sgd, metrics=['accuracy'])
         return model
 
@@ -97,7 +104,7 @@ class LeNet:
         datagen.fit(x_train)
 
         # start traing 
-        model.fit_generator(datagen.flow(x_train, y_train,batch_size=self.batch_size),
+        model.fit(datagen.flow(x_train, y_train,batch_size=self.batch_size),
                             steps_per_epoch=self.iterations,
                             epochs=self.epochs,
                             callbacks=cbks,
@@ -120,7 +127,7 @@ class LeNet:
 
     def predict(self, img):
         processed = self.color_process(img)
-        return self._model.predict(processed, batch_size=self.batch_size)
+        return self._model.predict(processed, batch_size=self.batch_size, verbose=0)
     
     def predict_one(self, img):
         return self.predict(img)[0]

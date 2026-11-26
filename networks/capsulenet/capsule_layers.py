@@ -9,7 +9,10 @@ uncommenting them and commenting their counterparts.
 Author: Xifeng Guo, E-mail: `guoxifeng1990@163.com`, Github: `https://github.com/XifengGuo/CapsNet-Keras`
 """
 
-import keras.backend as K
+try:
+    import tensorflow.keras.backend as K
+except ImportError:
+    import keras.backend as K
 import tensorflow as tf
 from keras import initializers, layers
 
@@ -139,15 +142,16 @@ class CapsuleLayer(layers.Layer):
         # Routing algorithm V2. Use iteration. V2 and V1 both work without much difference on performance
 
         assert self.num_routing > 0, 'The num_routing should be > 0.'
+        b = self.bias
         for i in range(self.num_routing):
-            c = tf.nn.softmax(self.bias, dim=2)  # dim=2 is the num_capsule dimension
+            c = tf.nn.softmax(b, axis=2)  # dim=2 is the num_capsule dimension
             # outputs.shape=[None, 1, num_capsule, 1, dim_vector]
             outputs = squash(K.sum(c * inputs_hat, 1, keepdims=True))
 
             # last iteration needs not compute bias which will not be passed to the graph any more anyway.
             if i != self.num_routing - 1:
                 # self.bias = K.update_add(self.bias, K.sum(inputs_hat * outputs, [0, -1], keepdims=True))
-                self.bias += K.sum(inputs_hat * outputs, -1, keepdims=True)
+                b = b + K.sum(inputs_hat * outputs, -1, keepdims=True)
             # tf.summary.histogram('BigBee', self.bias)  # for debugging
 
         return K.reshape(outputs, [-1, self.num_capsule, self.dim_vector])
@@ -165,4 +169,4 @@ def PrimaryCapsule(inputs, dim_vector, n_channels, kernel_size, strides, padding
     """
     output = layers.Conv2D(filters=dim_vector*n_channels, kernel_size=kernel_size, strides=strides, padding=padding)(inputs)
     outputs = layers.Reshape(target_shape=[-1, dim_vector])(output)
-    return layers.Lambda(squash)(outputs)
+    return layers.Lambda(squash, output_shape=lambda s: s)(outputs)

@@ -22,7 +22,7 @@ class CapsNet:
             try:
                 self._model.load_weights(self.model_filename)
                 print('Successfully loaded', self.name)
-            except (ImportError, ValueError, OSError):
+            except (ImportError, ValueError, OSError, TypeError):
                 print('Failed to load', self.name)
 
     def count_params(self):
@@ -46,7 +46,7 @@ class CapsNet:
         label = to_categorical(np.repeat([0], len(img)), self.num_classes) # Don't care what label it is, just needs to be fed into the network
         processed = self.color_process(img)
         input_ = [processed, label]
-        pred, _ = self._model.predict(input_, batch_size=self.batch_size)
+        pred, _ = self._model.predict(input_, batch_size=self.batch_size, verbose=0)
         return pred
     
     def predict_one(self, img):

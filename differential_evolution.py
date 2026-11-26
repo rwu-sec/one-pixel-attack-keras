@@ -10,13 +10,17 @@ https://github.com/scipy/scipy/blob/70e61dee181de23fdd8d893eaa9491100e2218d7/sci
 differential_evolution: The differential evolution global optimization algorithm
 Added by Andrew Nelson 2014
 """
-from __future__ import division, print_function, absolute_import
 import numpy as np
 from scipy.optimize import OptimizeResult, minimize
-from scipy.optimize.optimize import _status_message
+try:
+    from scipy.optimize._optimize import _status_message
+except ImportError:
+    from scipy.optimize.optimize import _status_message
 from scipy._lib._util import check_random_state
-from scipy._lib.six import xrange, string_types
 import warnings
+
+xrange = range
+string_types = (str,)
 
 
 __all__ = ['differential_evolution']
@@ -494,7 +498,7 @@ class DifferentialEvolutionSolver(object):
             The population is clipped to the lower and upper `bounds`.
         """
         # make sure you're using a float array
-        popn = np.asfarray(init)
+        popn = np.asarray(init, dtype=float)
 
         if (np.size(popn, 0) < 5 or
                 popn.shape[1] != self.parameter_count or

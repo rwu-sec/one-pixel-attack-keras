@@ -1,7 +1,10 @@
 import keras
 import numpy as np
 from keras.datasets import cifar10
-from keras.preprocessing.image import ImageDataGenerator
+try:
+    from tensorflow.keras.preprocessing.image import ImageDataGenerator
+except ImportError:
+    from keras.preprocessing.image import ImageDataGenerator
 from tensorflow.keras.layers import BatchNormalization
 from tensorflow.keras.initializers import he_normal
 from keras.layers import Conv2D, Dense, Input, add, Activation, GlobalAveragePooling2D
@@ -31,9 +34,15 @@ class WideResNet:
 
         if load_weights:
             try:
-                self._model = load_model(self.model_filename)
+                try:
+                    self._model = load_model(self.model_filename, compile=False)
+                except Exception:
+                    img_input = Input(shape=(self.img_rows, self.img_cols, self.img_channels))
+                    output = self.wide_residual_network(img_input, self.num_classes, self.depth, self.wide)
+                    self._model = Model(img_input, output)
+                    self._model.load_weights(self.model_filename)
                 print('Successfully loaded', self.name)
-            except (ImportError, ValueError, OSError):
+            except (ImportError, ValueError, OSError, TypeError):
                 print('Failed to load', self.name)
     
     def count_params(self):
@@ -121,7 +130,7 @@ class WideResNet:
         resnet.summary()
         
         # set optimizer
-        sgd = optimizers.SGD(lr=.1, momentum=0.9, nesterov=True)
+        sgd = optimizers.SGD(learning_rate=.1, momentum=0.9, nesterov=True)
         resnet.compile(loss='categorical_crossentropy', optimizer=sgd, metrics=['accuracy'])
 
         # set callback
@@ -140,7 +149,7 @@ class WideResNet:
         datagen.fit(x_train)
 
         # start training
-        resnet.fit_generator(datagen.flow(x_train, y_train,batch_size=self.batch_size),
+        resnet.fit(datagen.flow(x_train, y_train,batch_size=self.batch_size),
                             steps_per_epoch=self.iterations,
                             epochs=self.epochs,
                             callbacks=cbks,
@@ -163,7 +172,7 @@ class WideResNet:
 
     def predict(self, img):
         processed = self.color_process(img)
-        return self._model.predict(processed, batch_size=self.batch_size)
+        return self._model.predict(processed, batch_size=self.batch_size, verbose=0)
     
     def predict_one(self, img):
         return self.predict(img)[0]

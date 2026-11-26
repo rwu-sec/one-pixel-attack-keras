@@ -3,7 +3,6 @@
 import pickle
 import numpy as np
 from keras.datasets import cifar10
-from keras.utils import np_utils
 from matplotlib import pyplot as plt
 import pandas as pd
 import requests
@@ -116,13 +115,16 @@ def plot_model(model_details):
     # Create sub-plots
     fig, axs = plt.subplots(1, 2, figsize=(15, 5))
 
+    acc_key = 'accuracy' if 'accuracy' in model_details.history else 'acc'
+    val_acc_key = 'val_accuracy' if 'val_accuracy' in model_details.history else 'val_acc'
+
     # Summarize history for accuracy
-    axs[0].plot(range(1, len(model_details.history['acc']) + 1), model_details.history['acc'])
-    axs[0].plot(range(1, len(model_details.history['val_acc']) + 1), model_details.history['val_acc'])
+    axs[0].plot(range(1, len(model_details.history[acc_key]) + 1), model_details.history[acc_key])
+    axs[0].plot(range(1, len(model_details.history[val_acc_key]) + 1), model_details.history[val_acc_key])
     axs[0].set_title('Model Accuracy')
     axs[0].set_ylabel('Accuracy')
     axs[0].set_xlabel('Epoch')
-    axs[0].set_xticks(np.arange(1, len(model_details.history['acc']) + 1), len(model_details.history['acc']) / 10)
+    axs[0].set_xticks(np.arange(1, len(model_details.history[acc_key]) + 1, max(1, len(model_details.history[acc_key]) // 10)))
     axs[0].legend(['train', 'val'], loc='best')
 
     # Summarize history for loss
@@ -217,7 +219,7 @@ def download_from_url(url, dst):
     r = requests.get(url, stream=True)
 
     with open(dst, 'wb') as f:
-        for data in tqdm(r.iter_content(), unit='B', unit_scale=True):
+        for data in tqdm(r.iter_content(chunk_size=8192), unit='KB', unit_scale=True):
             f.write(data)
 
 # def load_imagenet():

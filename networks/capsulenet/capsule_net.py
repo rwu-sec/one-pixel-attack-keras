@@ -10,7 +10,10 @@ from keras.layers import (
 from tensorflow.keras.layers import add, BatchNormalization
 from keras.regularizers import l2
 from keras.models import Model
-import keras.backend as K
+try:
+    import tensorflow.keras.backend as K
+except ImportError:
+    import keras.backend as K
 from keras import optimizers
 import numpy as np
 
@@ -86,7 +89,7 @@ def CapsNetv2(input_shape,n_class,n_route,n_prime_caps=32,dense_size = (512,1024
     for i in range(1,len(dense_size)):
         x_recon = Dense(dense_size[i],activation='relu')(x_recon)
     # Is there any other way to do  
-    x_recon = Dense(np.prod(target_shape),activation='relu')(x_recon)
+    x_recon = Dense(int(np.prod(target_shape)),activation='relu')(x_recon)
     x_recon = Reshape(target_shape=target_shape,name='output_recon')(x_recon)
 
     # conv_block_2 = convolution_block(routing_layer)
@@ -110,7 +113,7 @@ def train(epochs=50,batch_size=64,mode=1):
     import numpy as np
     import os
     from keras import callbacks
-    from keras.utils.vis_utils import plot_model
+    from keras.utils import plot_model
     if mode==1:
         num_classes = 10
         (x_train,y_train),(x_test,y_test) = load_cifar_10()
@@ -127,25 +130,25 @@ def train(epochs=50,batch_size=64,mode=1):
     model.summary()
     log = callbacks.CSVLogger('networks/models/results/capsule-cifar-'+str(num_classes)+'-log.csv')
     tb = callbacks.TensorBoard(log_dir='networks/models/results/tensorboard-capsule-cifar-'+str(num_classes)+'-logs',
-                               batch_size=batch_size, histogram_freq=True)
+                               histogram_freq=1)
     checkpoint = callbacks.ModelCheckpoint('networks/models/capsnet.h5',
                                            save_best_only=True, verbose=1)
-    lr_decay = callbacks.LearningRateScheduler(schedule=lambda epoch: 0.001 * np.exp(-epoch / 10.))
+    lr_decay = callbacks.LearningRateScheduler(schedule=lambda epoch: float(0.001 * np.exp(-epoch / 10.)))
 
     # plot_model(model, to_file='models/capsule-cifar-'+str(num_classes)+'.png', show_shapes=True)
 
-    model.compile(optimizer=optimizers.Adam(lr=0.001),
+    model.compile(optimizer=optimizers.Adam(learning_rate=0.001),
                   loss=[margin_loss, 'mse'],
                   loss_weights=[1., 0.1],
-                  metrics={'output_recon':'accuracy','output':'accuracy'})
+                  metrics={'out_recon':'accuracy','output':'accuracy'})
     from networks.capsulenet.helper_function import data_generator
 
     generator = data_generator(x_train,y_train,batch_size)
     # Image generator significantly increase the accuracy and reduce validation loss
-    model.fit_generator(generator,
+    model.fit(generator,
                         steps_per_epoch=x_train.shape[0] // batch_size,
                         validation_data=([x_test, y_test], [y_test, x_test]),
-                        epochs=epochs, verbose=1, max_q_size=100,
+                        epochs=epochs, verbose=1,
                         callbacks=[log,tb,checkpoint,lr_decay])
     
     return model

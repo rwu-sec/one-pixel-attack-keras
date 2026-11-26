@@ -77,7 +77,10 @@ def plot_log(filename, show=True):
 
 def data_generator(x,y,batch_size):
     x_train,y_train = x,y
-    from keras.preprocessing.image import ImageDataGenerator
+    try:
+        from tensorflow.keras.preprocessing.image import ImageDataGenerator
+    except ImportError:
+        from keras.preprocessing.image import ImageDataGenerator
     datagen = ImageDataGenerator(
         featurewise_center=False,  # set input mean to 0 over the dataset
         samplewise_center=False,  # set each sample mean to 0
@@ -95,5 +98,5 @@ def data_generator(x,y,batch_size):
     datagen.fit(x_train)
     generator = datagen.flow(x_train,y_train,batch_size=batch_size)
     while True:
-        x,y  = generator.next()
+        x,y  = next(generator)
         yield ([x,y],[y,x])
