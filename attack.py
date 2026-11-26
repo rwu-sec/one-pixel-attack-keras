@@ -33,10 +33,16 @@ class PixelAttacker:
         self.correct_imgs = pd.DataFrame(correct_imgs, columns=['name', 'img', 'label', 'confidence', 'pred'])
         self.network_stats = pd.DataFrame(network_stats, columns=['name', 'accuracy', 'param_count'])
 
+    def _predict(self, model, x):
+        try:
+            return model.predict(x, verbose=0)
+        except TypeError:
+            return model.predict(x)
+
     def predict_classes(self, xs, img, target_class, model, minimize=True):
         # Perturb the image with the given pixel(s) x and get the prediction of the model
         imgs_perturbed = helper.perturb_image(xs, img)
-        predictions = model.predict(imgs_perturbed)[:, target_class]
+        predictions = self._predict(model, imgs_perturbed)[:, target_class]
         # This function should always be minimized, so return its complement if needed
         return predictions if minimize else 1 - predictions
 
@@ -44,7 +50,7 @@ class PixelAttacker:
         # Perturb the image with the given pixel(s) and get the prediction of the model
         attack_image = helper.perturb_image(x, img)
 
-        confidence = model.predict(attack_image)[0]
+        confidence = self._predict(model, attack_image)[0]
         predicted_class = np.argmax(confidence)
 
         # If the prediction is what we want (misclassification or 
@@ -83,8 +89,8 @@ class PixelAttacker:
 
         # Calculate some useful statistics to return from this function
         attack_image = helper.perturb_image(attack_result.x, self.x_test[img_id])[0]
-        prior_probs = model.predict(np.array([self.x_test[img_id]]))[0]
-        predicted_probs = model.predict(np.array([attack_image]))[0]
+        prior_probs = self._predict(model, np.array([self.x_test[img_id]]))[0]
+        predicted_probs = self._predict(model, np.array([attack_image]))[0]
         predicted_class = np.argmax(predicted_probs)
         actual_class = self.y_test[img_id, 0]
         success = predicted_class != actual_class
